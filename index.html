@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatApp v5 - Email Verification & Permanent Auth</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.2); border-radius: 4px; }
+        .whatsapp-bg { background-color: #efeae2; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); opacity: 0.98; }
+    </style>
+</head>
+<body class="bg-[#111b21] h-screen w-screen flex flex-col items-center justify-center font-sans antialiased overflow-hidden p-2">
+
+    <div id="email-simulator-toast" class="fixed top-4 max-w-sm w-full bg-[#00a884] text-white px-4 py-3 rounded-md shadow-2xl flex items-center space-x-3 transform -translate-y-20 transition-all duration-500 z-50 hidden">
+        <i class="fa-solid fa-envelope-open-text text-2xl"></i>
+        <div class="flex-1">
+            <p class="text-xs font-bold uppercase tracking-wider">Sistem Doğrulama E-poçtu</p>
+            <p id="email-simulator-text" class="text-xs text-slate-100 mt-0.5"></p>
+        </div>
+    </div>
+
+    <div id="auth-screen" class="w-full max-w-md bg-[#222e35] p-8 rounded-lg shadow-2xl border border-[#374248] text-[#e9edef]">
+        <div class="text-center mb-6">
+            <i class="fa-brands fa-whatsapp text-6xl text-[#00a884] mb-2"></i>
+            <h2 class="text-2xl font-semibold">Giriş Paneli</h2>
+            <p class="text-sm text-[#8696a0] mt-1">Daimi yaddas və e-posta təsdiqli sistem</p>
+        </div>
+
+        <div id="auth-form-fields" class="space-y-4">
+            <div>
+                <label class="text-xs text-[#8696a0] block mb-1">Adınız və Soyadınız (Yalnız Qeydiyyat)</label>
+                <input id="auth-name" type="text" placeholder="Məs: Əli Vəliyev" class="w-full bg-[#2a3942] border border-[#374248] rounded px-4 py-2 text-sm outline-none focus:border-[#00a884] text-[#e9edef]">
+            </div>
+            <div>
+                <label class="text-xs text-[#8696a0] block mb-1">Gmail Ünvanı</label>
+                <input id="auth-email" type="email" placeholder="ornek@gmail.com" class="w-full bg-[#2a3942] border border-[#374248] rounded px-4 py-2 text-sm outline-none focus:border-[#00a884] text-[#e9edef]">
+            </div>
+            <div>
+                <label class="text-xs text-[#8696a0] block mb-1">Şifrə</label>
+                <input id="auth-password" type="password" placeholder="******" class="w-full bg-[#2a3942] border border-[#374248] rounded px-4 py-2 text-sm outline-none focus:border-[#00a884] text-[#e9edef]">
+            </div>
+
+            <button id="btn-login" class="w-full bg-[#00a884] hover:bg-[#008f72] text-white py-2.5 rounded font-medium text-sm transition mt-2">Giriş Et</button>
+            <button id="btn-register" class="w-full bg-transparent border border-[#374248] hover:bg-[#2a3942] text-[#00a884] py-2.5 rounded font-medium text-sm transition">Yeni Hesab Yarat</button>
+        </div>
+
+        <div id="verification-field" class="space-y-4 hidden">
+            <div class="bg-[#2a3942] p-4 rounded border border-dashed border-[#00a884] text-center">
+                <p class="text-sm text-[#e9edef]">E-poçt ünvanınıza 6 rəqəmli kod göndərildi. Zəhmət olmasa daxil edin:</p>
+                <p class="text-xs text-[#8696a0] mt-1">(Yuxarıda görünən kodu daxil edin)</p>
+            </div>
+            <div>
+                <input id="verify-code-input" type="text" maxlength="6" placeholder="000000" class="w-full bg-[#2a3942] border border-[#374248] rounded px-4 py-3 text-center text-xl font-mono tracking-widest outline-none focus:border-[#00a884] text-[#e9edef]">
+            </div>
+            <button id="btn-confirm-verify" class="w-full bg-[#00a884] hover:bg-[#008f72] text-white py-2.5 rounded font-medium text-sm transition">Kodu Təsdiqlə</button>
+        </div>
+
+        <p id="auth-error" class="text-red-400 text-xs text-center mt-4 hidden"></p>
+    </div>
+
+    <div id="app-screen" class="w-full h-full lg:w-[96%] lg:h-[94%] bg-[#222e35] shadow-2xl flex rounded-md overflow-hidden hidden border border-[#374248]">
+        
+        <div class="w-[35%] min-w-[340px] max-w-[400px] border-r border-[#374248] flex flex-col bg-[#111b21]">
+            
+            <div class="h-[60px] bg-[#202c33] px-4 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center space-x-3 cursor-pointer" id="btn-open-my-profile">
+                    <div id="user-avatar" class="w-10 h-10 rounded-full bg-[#00a884] flex items-center justify-center text-white font-bold text-lg shadow-sm overflow-hidden flex-shrink-0"></div>
+                    <div class="overflow-hidden max-w-[140px]">
+                        <h4 id="user-display-name" class="text-sm font-medium text-[#e9edef] truncate">-</h4>
+                        <p id="user-display-email" class="text-[11px] text-[#8696a0] truncate">-</p>
+                    </div>
+                </div>
+                <div class="flex space-x-3 text-[#aebac1]">
+                    <button id="btn-show-add-friend" class="hover:text-white transition p-1" title="Dost Əlavə Et"><i class="fa-solid fa-user-plus"></i></button>
+                    <button id="btn-show-create-group" class="hover:text-white transition p-1" title="Qrup Yarat"><i class="fa-solid fa-users-gear"></i></button>
+                    <button id="btn-logout" class="hover:text-red-400 transition p-1" title="Çıxış Et"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+            </div>
+
+            <div id="add-friend-box" class="p-3 bg-[#202c33] border-b border-[#374248] hidden">
+                <p class="text-xs text-[#8696a0] mb-2 font-medium">Dostunun Gmail ünvanını daxil et:</p>
+                <div class="flex space-x-2">
+                    <input id="friend-email-input" type="email" placeholder="dostunuz@gmail.com" class="flex-1 bg-[#2a3942] border border-[#374248] rounded px-3 py-1.5 text-xs text-[#e9edef] outline-none">
+                    <button id="btn-submit-friend" class="bg-[#00a884] text-white text-xs px-3 py-1.5 rounded font-medium hover:bg-[#008f72]">Əlavə Et</button>
+                </div>
+                <p id="friend-error" class="text-xs mt-1.5 hidden"></p>
+            </div>
+
+            <div id="create-group-box" class="p-3 bg-[#202c33] border-b border-[#374248] hidden">
+                <input id="group-name-input" type="text" placeholder="Qrup Adı" class="w-full bg-[#2a3942] border border-[#374248] rounded px-3 py-1.5 text-xs text-[#e9edef] outline-none mb-2">
+                <input id="group-avatar-input" type="text" placeholder="Qrup Şəkli URL (İstəyə bağlı)" class="w-full bg-[#2a3942] border border-[#374248] rounded px-3 py-1.5 text-xs text-[#e9edef] outline-none mb-2">
+                <input id="group-members-input" type="text" placeholder="Üzvlər (Məs: ali@gmail.com, veli@gmail.com)" class="w-full bg-[#2a3942] border border-[#374248] rounded px-3 py-1.5 text-xs text-[#e9edef] outline-none mb-2">
+                <button id="btn-submit-group" class="w-full bg-[#00a884] text-white text-xs py-1.5 rounded font-medium hover:bg-[#008f72]">Qrupu Yarat</button>
+                <p id="group-error" class="text-xs mt-1.5 hidden"></p>
+            </div>
+
+            <div class="p-2 bg-[#111b21] border-b border-[#222e35] flex-shrink-0">
+                <div class="bg-[#202c33] flex items-center px-3 py-1.5 rounded-lg space-x-3">
+                    <i class="fa-solid fa-search text-[#8696a0] text-xs"></i>
+                    <input id="search-contact" type="text" placeholder="Dost və ya qrup axtar..." class="bg-transparent w-full outline-none text-xs text-[#e9edef] placeholder-[#8696a0]">
+                </div>
+            </div>
+
+            <div id="friend-list" class="flex-1 overflow-y-auto divide-y divide-[#222e35]"></div>
+
+            <div id="my-profile-panel" class="p-3 bg-[#202c33] border-t border-[#374248] hidden flex-shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <h5 class="text-xs font-bold text-[#00a884] uppercase">Profilimi Yenilə</h5>
+                    <button id="btn-close-profile" class="text-gray-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-2">
+                    <input id="edit-my-name" type="text" placeholder="Yeni Adınız" class="w-full bg-[#2a3942] border border-[#374248] rounded px-2.5 py-1 text-xs text-[#e9edef] outline-none">
+                    <input id="edit-my-avatar" type="text" placeholder="Profil Şəkli Linki (URL)" class="w-full bg-[#2a3942] border border-[#374248] rounded px-2.5 py-1 text-xs text-[#e9edef] outline-none">
+                    <button id="btn-save-profile" class="w-full bg-[#00a884] text-white text-xs py-1 rounded font-medium hover:bg-[#008f72]">Yadda Saxla (Daimi)</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="chat-container" class="flex-1 flex flex-col bg-[#222e35] relative">
+            
+            <div class="h-[60px] bg-[#202c33] px-4 flex items-center justify-between border-b border-[#374248] flex-shrink-0">
+                <div class="flex items-center space-x-3">
+                    <div id="active-avatar-box" class="w-10 h-10 rounded-full bg-[#6a5acd] flex items-center justify-center text-white font-bold text-base shadow-sm overflow-hidden flex-shrink-0"></div>
+                    <div>
+                        <h2 id="active-chat-name" class="font-medium text-[#e9edef] text-base">Söhbət Seçilməyib</h2>
+                        <p id="active-chat-email" class="text-xs text-[#8696a0]"></p>
+                    </div>
+                </div>
+                <div class="flex space-x-5 text-[#aebac1] text-lg">
+                    <button class="hover:text-white"><i class="fa-solid fa-search text-sm"></i></button>
+                    <button class="hover:text-white"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                </div>
+            </div>
+
+            <div id="messages-flow" class="flex-1 overflow-y-auto p-6 space-y-3 whatsapp-bg flex flex-col">
+                <div id="fallback-screen" class="h-full flex flex-col items-center justify-center text-[#8696a0] text-center space-y-3 my-auto">
+                    <div class="w-16 h-16 rounded-full bg-[#2a3942] flex items-center justify-center text-[#00a884] text-3xl">
+                        <i class="fa-solid fa-shield"></i>
+                    </div>
+                    <div>
+                        <p class="text-base font-medium text-[#e9edef]">Təhlükəsiz və Daimi Söhbət</p>
+                        <p class="text-xs max-w-xs text-[#8696a0] mt-1">İndi profiliniz və şifrəniz daimi olaraq brauzerdə qorunur.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="emoji-picker" class="bg-[#2a3942] border-t border-[#374248] p-3 grid grid-cols-8 gap-2 max-h-[150px] overflow-y-auto hidden flex-shrink-0"></div>
+
+            <div id="chat-footer" class="h-[60px] bg-[#202c33] px-4 flex items-center space-x-4 border-t border-[#374248] hidden flex-shrink-0">
+                <button id="btn-emoji-toggle" class="text-[#aebac1] hover:text-white text-xl"><i class="fa-regular fa-face-smile"></i></button>
+                <div class="flex-1">
+                    <input id="main-msg-input" type="text" placeholder="Mesaj yazın..." class="w-full py-2 px-4 rounded-lg bg-[#2a3942] text-[#e9edef] border-none outline-none text-sm placeholder-[#8696a0]">
+                </div>
+                <button id="btn-send-message" class="text-[#00a884] text-xl hover:text-[#00c99e] transition">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('chat_app_db_v5')) || {
+            users: [],       
+            friends: {},     
+            groups: [],      
+            messages: {}     
+        };
+
+        let unreadCounts = JSON.parse(localStorage.getItem('chat_unread_counts_v5')) || {};
+
+        function saveDB() { localStorage.setItem('chat_app_db_v5', JSON.stringify(db)); }
+        function saveUnread() { localStorage.setItem('chat_unread_counts_v5', JSON.stringify(unreadCounts)); }
+
+        let currentUser = null;
+        let activeTargetId = null; 
+        let isGroupMode = false;
+        let generatedVerifyCode = null;
+        let pendingUserObj = null;      
+
+        const emojis = ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","😉","😌","😍","🥰","😘","😋","😜","🤪","🤨","😎","🤩","🥳","😏","😤","😭","😱","🤫","😴","👋","👌","👍","👎","❤️","🔥","🎉","✨"];
+
+        // DOM Elementləri
+        const authScreen = document.getElementById('auth-screen');
+        const appScreen = document.getElementById('app-screen');
+        const authFormFields = document.getElementById('auth-form-fields');
+        const verificationField = document.getElementById('verification-field');
+        const verifyCodeInput = document.getElementById('verify-code-input');
+        
+        const authName = document.getElementById('auth-name');
+        const authEmail = document.getElementById('auth-email');
+        const authPassword = document.getElementById('auth-password');
+        const authError = document.getElementById('auth-error');
+        
+        const userAvatar = document.getElementById('user-avatar');
+        const userDisplayName = document.getElementById('user-display-name');
+        const userDisplayEmail = document.getElementById('user-display-email');
+        const friendListEl = document.getElementById('friend-list');
+        
+        const addFriendBox = document.getElementById('add-friend-box');
+        const friendEmailInput = document.getElementById('friend-email-input');
+        const friendError = document.getElementById('friend-error');
+
+        const createGroupBox = document.getElementById('create-group-box');
+        const groupNameInput = document.getElementById('group-name-input');
+        const groupAvatarInput = document.getElementById('group-avatar-input');
+        const groupMembersInput = document.getElementById('group-members-input');
+        const groupError = document.getElementById('group-error');
+        
+        const myProfilePanel = document.getElementById('my-profile-panel');
+        const editMyName = document.getElementById('edit-my-name');
+        const editMyAvatar = document.getElementById('edit-my-avatar');
+
+        const activeAvatarBox = document.getElementById('active-avatar-box');
+        const activeChatName = document.getElementById('active-chat-name');
+        const activeChatEmail = document.getElementById('active-chat-email');
+        const messagesFlow = document.getElementById('messages-flow');
+        const chatFooter = document.getElementById('chat-footer');
+        const mainMsgInput = document.getElementById('main-msg-input');
+        const btnSendMessage = document.getElementById('btn-send-message');
+        const searchContact = document.getElementById('search-contact');
+        const emojiPicker = document.getElementById('emoji-picker');
+
+        window.onload = () => {
+            const savedEmail = localStorage.getItem('chat_active_user_email_v5');
+            if(savedEmail) {
+                const matchedUser = db.users.find(u => u.email === savedEmail);
+                if(matchedUser) {
+                    currentUser = matchedUser;
+                    launchApp();
+                }
+            }
+            initEmojiPicker();
+        };
+
+        function initEmojiPicker() {
+            emojiPicker.innerHTML = '';
+            emojis.forEach(emoji => {
+                const btn = document.createElement('button');
+                btn.className = "text-xl hover:bg-[#374248] p-1 rounded transition text-center";
+                btn.innerText = emoji;
+                btn.onclick = () => { mainMsgInput.value += emoji; mainMsgInput.focus(); };
+                emojiPicker.appendChild(btn);
+            });
+        }
+
+        document.getElementById('btn-emoji-toggle').onclick = () => emojiPicker.classList.toggle('hidden');
+
+        function triggerEmailNotification(code, email) {
+            const toast = document.getElementById('email-simulator-toast');
+            const toastText = document.getElementById('email-simulator-text');
+            toastText.innerHTML = `📬 <b>${email}</b> ünvanına göndərilən təhlükəsizlik kodu: <span class="bg-yellow-400 text-slate-900 px-1.5 py-0.5 rounded font-mono font-bold text-sm ml-1">${code}</span>`;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.remove('-translate-y-20'); }, 100);
+        }
+        function hideEmailNotification() {
+            const toast = document.getElementById('email-simulator-toast');
+            toast.classList.add('-translate-y-20');
+            setTimeout(() => { toast.classList.add('hidden'); }, 500);
+        }
+
+        document.getElementById('btn-register').onclick = () => {
+            const name = authName.value.trim();
+            const email = authEmail.value.trim().toLowerCase();
+            const password = authPassword.value.trim();
+
+            if(!name || !email || !password) { showAuthError("Bütün xanaları doldurun!"); return; }
+            if(!email.includes('@')) { showAuthError("Düzgün bir e-poçt (Gmail) daxil edin!"); return; }
+
+            const exists = db.users.find(u => u.email === email);
+            if(exists) { showAuthError("Bu e-poçt artıq qeydiyyatdan keçib!"); return; }
+
+            generatedVerifyCode = Math.floor(100000 + Math.random() * 900000).toString();
+            pendingUserObj = { name, email, password, avatarUrl: "" };
+
+            authFormFields.classList.add('hidden');
+            verificationField.classList.remove('hidden');
+            showAuthError("Doğrulama kodu e-poçtunuza göndərildi!", "text-green-400");
+            triggerEmailNotification(generatedVerifyCode, email);
+        };
+
+        document.getElementById('btn-confirm-verify').onclick = () => {
+            const inputCode = verifyCodeInput.value.trim();
+            if(inputCode === generatedVerifyCode) {
+                db.users.push(pendingUserObj);
+                if(!db.friends[pendingUserObj.email]) db.friends[pendingUserObj.email] = [];
+                saveDB();
+                currentUser = pendingUserObj;
+                localStorage.setItem('chat_active_user_email_v5', currentUser.email);
+                hideEmailNotification();
+                launchApp();
+            } else {
+                showAuthError("Daxil etdiyiniz doğrulama kodu yanlışdır!", "text-red-400");
+            }
+        };
+
+        document.getElementById('btn-login').onclick = () => {
+            const email = authEmail.value.trim().toLowerCase();
+            const password = authPassword.value.trim();
+            const user = db.users.find(u => u.email === email && u.password === password);
+            if(!user) { showAuthError("Gmail və ya şifrə yanlışdır!"); return; }
+            currentUser = user;
+            localStorage.setItem('chat_active_user_email_v5', currentUser.email);
+            launchApp();
+        };
+
+        function showAuthError(msg, colorClass = "text-red-400") {
+            authError.innerText = msg;
+            authError.className = `text-xs text-center mt-4 ${colorClass}`;
+            authError.classList.remove('hidden');
+        }
+
+        function launchApp() {
+            authScreen.classList.add('hidden');
+            appScreen.classList.remove('hidden');
+            userDisplayName.innerText = currentUser.name;
+            userDisplayEmail.innerText = currentUser.email;
+            updateAvatarElement(userAvatar, currentUser.name, currentUser.avatarUrl);
+
+            authFormFields.classList.remove('hidden');
+            verificationField.classList.add('hidden');
+            authName.value = ''; authEmail.value = ''; authPassword.value = ''; verifyCodeInput.value = '';
+            authError.classList.add('hidden');
+
+            renderSidebar();
+            if(window.chatSyncInterval) clearInterval(window.chatSyncInterval);
+            window.chatSyncInterval = setInterval(() => { syncLiveMessages(); }, 800);
+        }
+
+        document.getElementById('btn-logout').onclick = () => {
+            currentUser = null; activeTargetId = null;
+            localStorage.removeItem('chat_active_user_email_v5');
+            appScreen.classList.add('hidden'); authScreen.classList.remove('hidden');
+        };
+
+        document.getElementById('btn-open-my-profile').onclick = () => {
+            myProfilePanel.classList.toggle('hidden');
+            editMyName.value = currentUser.name;
+            editMyAvatar.value = currentUser.avatarUrl || '';
+        };
+        document.getElementById('btn-close-profile').onclick = () => myProfilePanel.classList.add('hidden');
+        
+        document.getElementById('btn-save-profile').onclick = () => {
+            const newName = editMyName.value.trim();
+            const newAvatar = editMyAvatar.value.trim();
+            if(!newName) return;
+
+            const uIdx = db.users.findIndex(u => u.email === currentUser.email);
+            if(uIdx !== -1) {
+                db.users[uIdx].name = newName;
+                db.users[uIdx].avatarUrl = newAvatar;
+                currentUser = db.users[uIdx];
+                saveDB();
+                
+                userDisplayName.innerText = currentUser.name;
+                updateAvatarElement(userAvatar, currentUser.name, currentUser.avatarUrl);
+                myProfilePanel.classList.add('hidden');
+                renderSidebar();
+                if(activeTargetId === currentUser.email) selectChat(activeTargetId, isGroupMode);
+            }
+        };
+
+        function updateAvatarElement(el, name, url) {
+            if(url && url.startsWith('http')) {
+                el.innerHTML = `<img src="${url}" class="w-full h-full object-cover rounded-full">`;
+            } else {
+                el.innerHTML = name ? name.charAt(0).toUpperCase() : "?";
+            }
+        }
+
+        document.getElementById('btn-show-add-friend').onclick = () => { addFriendBox.classList.toggle('hidden'); createGroupBox.classList.add('hidden'); friendError.classList.add('hidden'); friendEmailInput.value = ''; };
+        document.getElementById('btn-show-create-group').onclick = () => { createGroupBox.classList.toggle('hidden'); addFriendBox.classList.add('hidden'); groupError.classList.add('hidden'); groupNameInput.value = ''; groupAvatarInput.value = ''; groupMembersInput.value = ''; };
+
+        document.getElementById('btn-submit-friend').onclick = () => {
+            const targetEmail = friendEmailInput.value.trim().toLowerCase();
+            if(!targetEmail || targetEmail === currentUser.email) return;
+
+            const targetUser = db.users.find(u => u.email === targetEmail);
+            if(!targetUser) { showFriendError("İstifadəçi tapılmadı!", "text-red-400"); return; }
+
+            if(!db.friends[currentUser.email]) db.friends[currentUser.email] = [];
+            if(db.friends[currentUser.email].includes(targetEmail)) { showFriendError("Artıq siyahıdadır!", "text-yellow-400"); return; }
+
+            db.friends[currentUser.email].push(targetEmail);
+            if(!db.friends[targetEmail]) db.friends[targetEmail] = [];
+            db.friends[targetEmail].push(currentUser.email);
+            
+            saveDB(); friendEmailInput.value = '';
+            showFriendError("Dost əlavə edildi!", "text-green-400");
+            renderSidebar();
+        };
+        function showFriendError(msg, color) { friendError.innerText = msg; friendError.className = `text-xs mt-1.5 ${color}`; friendError.classList.remove('hidden'); }
+
+        document.getElementById('btn-submit-group').onclick = () => {
+            const gName = groupNameInput.value.trim();
+            const gAvatar = groupAvatarInput.value.trim();
+            const membersRaw = groupMembersInput.value.trim();
+
+            if(!gName || !membersRaw) { showGroupError("Ad və üzvlər xanası mütləqdir!", "text-red-400"); return; }
+
+            let memberEmails = membersRaw.split(',').map(m => m.trim().toLowerCase()).filter(m => m !== "");
+            if(!memberEmails.includes(currentUser.email)) { memberEmails.push(currentUser.email); }
+
+            const groupId = "group-" + Date.now();
+            db.groups.push({ id: groupId, name: gName, avatarUrl: gAvatar, members: memberEmails });
+
+            saveDB();
+            groupNameInput.value = ''; groupAvatarInput.value = ''; groupMembersInput.value = '';
+            showGroupError("Qrup yaradıldı!", "text-green-400");
+            renderSidebar();
+        };
+        function showGroupError(msg, color) { groupError.innerText = msg; groupError.className = `text-xs mt-1.5 ${color}`; groupError.classList.remove('hidden'); }
+
+        searchContact.oninput = () => { renderSidebar(); };
+
+        function renderSidebar() {
+            if(!currentUser) return;
+            friendListEl.innerHTML = '';
+            const query = searchContact.value.trim().toLowerCase();
+
+            // 1. Qruplar
+            const myGroups = db.groups.filter(g => g.members.includes(currentUser.email));
+            myGroups.forEach(group => {
+                if(query && !group.name.toLowerCase().includes(query)) return;
+
+                const roomKey = group.id;
+                const msgs = db.messages[roomKey] || [];
+                const lastMsg = msgs.length > 0 ? `${msgs[msgs.length - 1].senderName}: ${msgs[msgs.length - 1].text}` : "Qrup yaradıldı";
+                const lastTime = msgs.length > 0 ? msgs[msgs.length - 1].time : "";
+
+                const count = unreadCounts[`${currentUser.email}-${group.id}`] || 0;
+                const badgeHTML = count > 0 ? `<span class="bg-[#00a884] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">${count}</span>` : '';
+                const isActive = (activeTargetId === group.id && isGroupMode) ? 'bg-[#2a3942]' : 'hover:bg-[#202c33]';
+
+                const avatarContent = group.avatarUrl && group.avatarUrl.startsWith('http') 
+                    ? `<img src="${group.avatarUrl}" class="w-full h-full object-cover rounded-full">` : `<i class="fa-solid fa-users"></i>`;
+
+                const div = document.createElement('div');
+                div.className = `flex items-center px-4 py-3 cursor-pointer transition ${isActive}`;
+                div.onclick = () => selectChat(group.id, true);
+                div.innerHTML = `
+                    <div class="w-11 h-11 rounded-full bg-[#2a3942] border border-[#00a884] flex items-center justify-center text-[#00a884] font-bold text-sm flex-shrink-0 relative overflow-hidden">${avatarContent}</div>
+                    <div class="ml-3 flex-1 overflow-hidden pb-1">
+                        <div class="flex items-center justify-between"><h3 class="text-sm font-medium text-[#e9edef] truncate">${group.name}</h3><span class="text-[11px] text-[#8696a0]">${lastTime}</span></div>
+                        <div class="flex items-center justify-between mt-0.5"><p class="text-xs text-[#00a884] truncate max-w-[180px]">${lastMsg}</p>${badgeHTML}</div>
+                    </div>
+                `;
+                friendListEl.appendChild(div);
+            });
+
+            // 2. Şəxsi Söhbətlər
+            const userFriends = db.friends[currentUser.email] || [];
+            userFriends.forEach(fEmail => {
+                const fData = db.users.find(u => u.email === fEmail);
+                if(!fData) return;
+                if(query && !fData.name.toLowerCase().includes(query) && !fEmail.toLowerCase().includes(query)) return;
+
+                const roomKey = [currentUser.email, fEmail].sort().join('-');
+                const msgs = db.messages[roomKey] || [];
+                const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1].text : "Heç bir mesaj yoxdur";
+                const lastTime = msgs.length > 0 ? msgs[msgs.length - 1].time : "";
+
+                const count = unreadCounts[`${currentUser.email}-${fEmail}`] || 0;
+                const badgeHTML = count > 0 ? `<span class="bg-[#00a884] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">${count}</span>` : '';
+                const isActive = (activeTargetId === fEmail && !isGroupMode) ? 'bg-[#2a3942]' : 'hover:bg-[#202c33]';
+
+                const avatarContent = fData.avatarUrl && fData.avatarUrl.startsWith('http')
+                    ? `<img src="${fData.avatarUrl}" class="w-full h-full object-cover rounded-full">` : fData.name.charAt(0).toUpperCase();
+
+                const div = document.createElement('div');
+                div.className = `flex items-center px-4 py-3 cursor-pointer transition ${isActive}`;
+                div.onclick = () => selectChat(fEmail, false);
+                div.innerHTML = `
+                    <div class="w-11 h-11 rounded-full bg-[#5f73a4] flex items-center justify-center text-white font-bold text-sm flex-shrink-0 relative overflow-hidden">
+                        ${avatarContent}
+                        <div class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-[#111b21] rounded-full"></div>
+                    </div>
+                    <div class="ml-3 flex-1 overflow-hidden pb-1">
+                        <div class="flex items-center justify-between"><h3 class="text-sm font-medium text-[#e9edef] truncate">${fData.name}</h3><span class="text-[11px] text-[#8696a0]">${lastTime}</span></div>
+                        <div class="flex items-center justify-between mt-0.5"><p class="text-xs text-[#8696a0] truncate max-w-[180px]">${lastMsg}</p>${badgeHTML}</div>
+                    </div>
+                `;
+                friendListEl.appendChild(div);
+            });
+        }
+
+        function selectChat(id, isGroup) {
+            activeTargetId = id; 
+            isGroupMode = isGroup;
+
+            const fallbackScreen = document.getElementById('fallback-screen');
+            if(fallbackScreen) fallbackScreen.remove();
+
+            chatFooter.classList.remove('hidden');
+
+            if(isGroup) {
+                const group = db.groups.find(g => g.id === id);
+                activeChatName.innerText = group.name;
+                activeChatEmail.innerText = `${group.members.length} üzv`;
+                updateAvatarElement(activeAvatarBox, group.name, group.avatarUrl);
+                unreadCounts[`${currentUser.email}-${group.id}`] = 0;
+            } else {
+                const fData = db.users.find(u => u.email === id);
+                activeChatName.innerText = fData.name;
+                activeChatEmail.innerText = fData.email;
+                updateAvatarElement(activeAvatarBox, fData.name, fData.avatarUrl);
+                unreadCounts[`${currentUser.email}-${id}`] = 0;
+            }
+            
+            saveUnread();
+            renderSidebar();
+            renderMessages();
+        }
+
+        function renderMessages() {
+            if(!activeTargetId) return;
+            messagesFlow.innerHTML = '';
+
+            const roomKey = isGroupMode ? activeTargetId : [currentUser.email, activeTargetId].sort().join('-');
+            const msgs = db.messages[roomKey] || [];
+
+            msgs.forEach(msg => {
+                const isMe = msg.senderEmail === currentUser.email;
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex w-full mb-1 ${isMe ? 'justify-end' : 'justify-start'}`;
+
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `max-w-[70%] rounded-lg px-3 py-1.5 text-sm shadow relative ${isMe ? 'bg-[#005c4b] text-[#e9edef]' : 'bg-[#202c33] text-[#e9edef]'}`;
+                
+                let senderNameHTML = "";
+                if(isGroupMode && !isMe) {
+                    senderNameHTML = `<p class="text-[11px] text-[#00a884] font-semibold mb-0.5">${msg.senderName}</p>`;
+                }
+
+                msgDiv.innerHTML = `
+                    ${senderNameHTML}
+                    <p class="break-words pr-8">${msg.text}</p>
+                    <span class="absolute bottom-0.5 right-1.5 text-[9px] text-[#8696a0]">${msg.time}</span>
+                `;
+                wrapper.appendChild(msgDiv);
+                messagesFlow.appendChild(wrapper);
+            });
+            messagesFlow.scrollTop = messagesFlow.scrollHeight;
+        }
+
+        function sendMessage() {
+            const text = mainMsgInput.value.trim();
+            if(!text || !activeTargetId) return;
+
+            const roomKey = isGroupMode ? activeTargetId : [currentUser.email, activeTargetId].sort().join('-');
+            if(!db.messages[roomKey]) db.messages[roomKey] = [];
+
+            const now = new Date();
+            const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+
+            const newMsg = {
+                senderEmail: currentUser.email,
+                senderName: currentUser.name,
+                text: text,
+                time: timeStr
+            };
+
+            db.messages[roomKey].push(newMsg);
+
+            // Qarşı tərəfə unread yaz
+            if(isGroupMode) {
+                const group = db.groups.find(g => g.id === activeTargetId);
+                group.members.forEach(mEmail => {
+                    if(mEmail !== currentUser.email) {
+                        const k = `${mEmail}-${group.id}`;
+                        unreadCounts[k] = (unreadCounts[k] || 0) + 1;
+                    }
+                });
+            } else {
+                const k = `${activeTargetId}-${currentUser.email}`;
+                unreadCounts[k] = (unreadCounts[k] || 0) + 1;
+            }
+
+            saveDB();
+            saveUnread();
+            mainMsgInput.value = '';
+            mainMsgInput.focus();
+            renderMessages();
+            renderSidebar();
+        }
+
+        btnSendMessage.onclick = sendMessage;
+        mainMsgInput.onkeydown = (e) => { if(e.key === 'Enter') sendMessage(); };
+
+        function syncLiveMessages() {
+            if(activeTargetId) {
+                const roomKey = isGroupMode ? activeTargetId : [currentUser.email, activeTargetId].sort().join('-');
+                const localMsgsCount = messagesFlow.querySelectorAll('.break-words').length;
+                const dbMsgsCount = (db.messages[roomKey] || []).length;
+                
+                // Əgər yeni mesaj gəlibsə yenidən render et
+                if(localMsgsCount !== dbMsgsCount) {
+                    renderMessages();
+                }
+            }
+            
+            // LocalStorage-dən digər pəncərələrin datasını çək
+            let freshDB = JSON.parse(localStorage.getItem('chat_app_db_v5'));
+            if(freshDB && JSON.stringify(freshDB) !== JSON.stringify(db)) {
+                db = freshDB;
+                renderSidebar();
+            }
+        }
+    </script>
+</body>
+</html>
