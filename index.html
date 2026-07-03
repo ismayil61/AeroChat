@@ -596,7 +596,7 @@
                 const localMsgsCount = messagesFlow.querySelectorAll('.break-words').length;
                 const dbMsgsCount = (db.messages[roomKey] || []).length;
                 
-                // Əgər yeni mesaj gəlibsə yenidən render et
+                
                 if(localMsgsCount !== dbMsgsCount) {
                     renderMessages();
                 }
